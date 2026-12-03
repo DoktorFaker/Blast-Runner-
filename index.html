@@ -4,8 +4,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Neon Blast">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#07060f">
-<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <style>
 @font-face{font-family:'Press Start 2P';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/press-start-2p.woff2) format('woff2')}
 @font-face{font-family:'Chakra Petch';font-style:normal;font-weight:500;font-display:swap;src:url(fonts/chakra-petch-500.woff2) format('woff2')}
@@ -25,6 +27,12 @@ html,body{height:100%}
 html.vvfix,html.vvfix body,html.vvfix #app{height:var(--vvh)}
 html.vvfix #app{position:fixed;left:0;right:0;top:var(--vvt,0px)}
 #vis-sentinel{position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1}
+.tiltfs{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(7,6,15,.82);backdrop-filter:blur(3px)}
+.tiltgo{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 40px;border-radius:18px;border:2px solid var(--cyan);background:rgba(18,15,36,.92);color:#fff;cursor:pointer;
+  box-shadow:0 0 40px rgba(62,232,255,.35);font-family:var(--display);animation:pop .3s ease-out}
+.tiltgo b{font-weight:400;font-size:16px;color:var(--gold)}.tiltgo small{font-family:var(--body);font-size:14px;color:var(--dim)}
+.tiltic{font-size:44px;line-height:1;color:var(--cyan)}
+.tiltno{background:none;border:none;color:var(--dim);font:14px var(--body);text-decoration:underline;padding:8px 16px;cursor:pointer}
 html.vvfix .ov{top:var(--vvt,0px);bottom:auto;height:var(--vvh)}
 html.vvfix .toast{top:calc(var(--vvt,0px) + 12px)}
 [hidden]{display:none!important}
@@ -442,6 +450,7 @@ body:not(.touchdev) .note:not(.warn){display:none}
 
 <div id="toast" class="toast" hidden></div>
 <div id="vis-sentinel" aria-hidden="true"></div>
+<div id="tiltFs" class="tiltfs" hidden><button id="tiltGo" class="tiltgo"><span class="tiltic">⛶</span><b>TAP FOR FULL SCREEN</b><small>tilted sideways: play on the whole screen</small></button><button id="tiltNo" class="tiltno">not now</button></div>
 
 <div id="ovEnd" class="ov" hidden>
   <div class="card">
@@ -1674,7 +1683,7 @@ function kickAudio(){if(audioKicked)return;audioKicked=true;Snd.init();
   if(G.state==='play'||G.state==='intro'||G.state==='dying'){const L=LEVELS[(G.level-1)%LEVELS.length];Snd.stop();Snd.play(L.song,G.level)}}
 const SHOW_TIPS=false;                                           // no in-game controls card or tips
 /* ================= FULL SCREEN + LANDSCAPE (phones) ================= */
-const ALLOW_FS=false;                                               // the CrazyGames build turns this off (they provide fullscreen)
+const ALLOW_FS=true;                                                // full screen button + tilt-to-full-screen
 const isIOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const fsApi=()=>{const d=document.documentElement;if(document.fullscreenEnabled===false&&document.webkitFullscreenEnabled!==true)return null;return d.requestFullscreen?'std':d.webkitRequestFullscreen?'webkit':null};
 const framed=(()=>{try{return window.top!==window}catch(e){return true}})();
@@ -1697,6 +1706,23 @@ function toggleFs(){
   enterFs();
   setTimeout(()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&!inFs()){if(framed)openOwnTab();else if(isIOS)toast('📱 FULL SCREEN','Tap Share ⬆ then "Add to Home Screen" and open the game from there.')}},700);
 }
+let tiltDismissed=false,tiltHold=false;
+const landscape=()=>innerWidth>innerHeight;
+function checkTilt(){
+  const el=$('tiltFs');if(!el)return;
+  const want=ALLOW_FS&&document.body.classList.contains('touchdev')&&landscape()&&!inFs()&&!tiltDismissed&&!!fsApi()&&!framed;
+  if(want&&el.hidden){el.hidden=false;tiltHold=!G.adLock;if(tiltHold)G.adLock=true}
+  else if(!want&&!el.hidden)hideTilt();
+  if(!fsApi()&&isIOS&&landscape()&&!inFs()&&!tiltDismissed&&!checkTilt.saidIOS&&document.body.classList.contains('touchdev')){checkTilt.saidIOS=true;
+    toast('📱 FULL SCREEN ON IPHONE','Safari can\'t go full screen by itself: tap Share ⬆ → "Add to Home Screen" and start the game from there.')}
+}
+function hideTilt(){const el=$('tiltFs');if(el)el.hidden=true;if(tiltHold){G.adLock=false;tiltHold=false}}
+$('tiltGo').onclick=()=>{kickAudio();Snd.init();hideTilt();enterFs()};
+$('tiltNo').onclick=()=>{tiltDismissed=true;hideTilt()};
+addEventListener('orientationchange',()=>{tiltDismissed=false;setTimeout(checkTilt,350)});
+addEventListener('resize',()=>setTimeout(checkTilt,250));
+document.addEventListener('fullscreenchange',()=>setTimeout(checkTilt,200));document.addEventListener('webkitfullscreenchange',()=>setTimeout(checkTilt,200));
+setTimeout(checkTilt,1200);
 let fsAsked=false;
 function autoFs(){if(fsAsked||!ALLOW_FS||!document.body.classList.contains('touchdev'))return;fsAsked=true;if(fsApi())enterFs()}
 
