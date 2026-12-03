@@ -1720,12 +1720,16 @@ function exitFs(){try{if(document.exitFullscreen)document.exitFullscreen().catch
 function openOwnTab(){let w=null;try{w=window.open(location.href,'_blank')}catch(e){}
   if(w)toast('⛶ GAME OPENED IN ITS OWN TAB','Full screen is blocked inside this viewer. Use ⛶ in the new tab.');
   else toast('⛶ FULL SCREEN IS BLOCKED HERE','Open the game link in Safari or Chrome directly, then tap ⛶.')}
+function fsCheck(){setTimeout(()=>{if(document.fullscreenElement||document.webkitFullscreenElement||inFs())return;
+  if(framed)openOwnTab();
+  else if(isIOS)toast('📱 FULL SCREEN','Tap Share ⬆ then "Add to Home Screen" and open the game from there.');
+  else toast('⛶ THIS BROWSER BLOCKS FULL SCREEN','The link opened inside an app. Tap ⋮ → "Open in Chrome" and tilt again, or ⋮ → "Add to Home screen" to play with no bars at all.')},800)}
 function toggleFs(){
   if(document.fullscreenElement||document.webkitFullscreenElement){exitFs();return}
   if(!fsApi()){if(framed){openOwnTab();return}
     if(isIOS){toast('📱 FULL SCREEN','Tap Share ⬆ then "Add to Home Screen" and open the game from there. Turn the device sideways.');return}}
   enterFs();
-  setTimeout(()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&!inFs()){if(framed)openOwnTab();else if(isIOS)toast('📱 FULL SCREEN','Tap Share ⬆ then "Add to Home Screen" and open the game from there.')}},700);
+  fsCheck();
 }
 let tiltDismissed=false,tiltHold=false;
 const landscape=()=>innerWidth>innerHeight;
@@ -1738,7 +1742,7 @@ function checkTilt(){
     toast('📱 FULL SCREEN ON IPHONE','Safari can\'t go full screen by itself: tap Share ⬆ → "Add to Home Screen" and start the game from there.')}
 }
 function hideTilt(){const el=$('tiltFs');if(el)el.hidden=true;if(tiltHold){G.adLock=false;tiltHold=false}}
-$('tiltGo').onclick=()=>{kickAudio();Snd.init();hideTilt();enterFs()};
+$('tiltGo').onclick=()=>{kickAudio();Snd.init();hideTilt();enterFs();fsCheck()};
 $('tiltNo').onclick=()=>{tiltDismissed=true;hideTilt()};
 addEventListener('orientationchange',()=>{tiltDismissed=false;setTimeout(checkTilt,350)});
 addEventListener('resize',()=>setTimeout(checkTilt,250));
@@ -2787,12 +2791,20 @@ for(const b of document.querySelectorAll('button'))b.addEventListener('keydown',
 
 /* ================= SIZING & LOOP ================= */
 const stageEl=$('stage');
+function fitPad(){
+  const hud=$('hud');if(!hud)return;const top=hud.getBoundingClientRect().bottom+6;
+  for(const id of ['btns','dpad']){const el=$(id);if(!el)continue;el.style.transform='';el.style.transformOrigin='';
+    if(!document.body.classList.contains('touch'))continue;
+    const m=getComputedStyle(el).transform,base=m&&m!=='none'?parseFloat(m.split('(')[1]):1,r=el.getBoundingClientRect();
+    if(r.height>0&&r.top<top){const k=Math.max(.45,(r.bottom-top)/r.height);el.style.transformOrigin=id==='btns'?'right bottom':'left bottom';el.style.transform='scale('+(base*k).toFixed(3)+')'}}
+}
 function fit(){
   const r=stageEl.getBoundingClientRect();if(r.width<10||r.height<10)return;
   const s=Math.min(r.width/(W*T),r.height/(H*T));
   cv.style.width=Math.floor(W*T*s)+'px';cv.style.height=Math.floor(H*T*s)+'px';
   const nr=Math.max(1,Math.min(2.5,s*(window.devicePixelRatio||1)));
   if(Math.abs(nr-R)>.05||!floorC){R=nr;cv.width=Math.round(W*T*R);cv.height=Math.round(H*T*R);if(G.grid.length)buildStatic()}
+  fitPad();
 }
 addEventListener('resize',()=>{settle();fit();if(G.theme)drawSky(G.theme)});addEventListener('orientationchange',()=>setTimeout(fit,200));
 if(window.ResizeObserver)new ResizeObserver(fit).observe(stageEl);
