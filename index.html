@@ -4,7 +4,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Neon Blast">
-<meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#07060f">
@@ -2726,13 +2725,15 @@ let visClip=null;
 function syncViewport(){const v=window.visualViewport,de=document.documentElement;
   let top=0,h=innerHeight;
   if(v){top=v.offsetTop;h=v.height}
-  if(visClip&&visClip.height>120){const t2=Math.max(top,visClip.top),b2=Math.min(top+h,visClip.bottom);if(b2-t2>120){top=t2;h=b2-t2}}
+  if(framed&&visClip&&visClip.height>120){const t2=Math.max(top,visClip.top),b2=Math.min(top+h,visClip.bottom);if(b2-t2>120){top=t2;h=b2-t2}}
   de.style.setProperty('--vvt',Math.round(top)+'px');de.style.setProperty('--vvh',Math.round(h)+'px');
   de.style.setProperty('--vvb',Math.max(0,Math.round(innerHeight-(top+h)))+'px');de.classList.add('vvfix');
   fit()}
+let visIO=null;
+function refreshClip(){const el=document.getElementById('vis-sentinel');if(visIO&&el){visIO.unobserve(el);visIO.observe(el)}}
 if(window.IntersectionObserver){const th=[];for(let i=0;i<=100;i++)th.push(i/100);
-  new IntersectionObserver(es=>{for(const e of es){const r=e.intersectionRect;visClip=e.isIntersecting&&r.height>0?{top:r.top,bottom:r.bottom,height:r.height}:null}syncViewport()},{threshold:th}).observe(document.getElementById('vis-sentinel'))}
-const settle=()=>{for(const t of [0,120,400,900,1600])setTimeout(()=>{syncViewport();if(G.theme)drawSky(G.theme)},t)};
+  visIO=new IntersectionObserver(es=>{for(const e of es){const r=e.intersectionRect;visClip=e.isIntersecting&&r.height>0?{top:r.top,bottom:r.bottom,height:r.height}:null}syncViewport()},{threshold:th}).observe(document.getElementById('vis-sentinel'))}
+const settle=()=>{refreshClip();for(const t of [0,120,400,900,1600])setTimeout(()=>{syncViewport();if(G.theme)drawSky(G.theme)},t)};
 document.addEventListener('fullscreenchange',settle);document.addEventListener('webkitfullscreenchange',settle);
 if(window.visualViewport){visualViewport.addEventListener('resize',settle);visualViewport.addEventListener('scroll',syncViewport)}
 addEventListener('orientationchange',settle);addEventListener('pageshow',settle);setTimeout(syncViewport,0);
@@ -2793,7 +2794,7 @@ function fit(){
   const nr=Math.max(1,Math.min(2.5,s*(window.devicePixelRatio||1)));
   if(Math.abs(nr-R)>.05||!floorC){R=nr;cv.width=Math.round(W*T*R);cv.height=Math.round(H*T*R);if(G.grid.length)buildStatic()}
 }
-addEventListener('resize',()=>{fit();if(G.theme)drawSky(G.theme)});addEventListener('orientationchange',()=>setTimeout(fit,200));
+addEventListener('resize',()=>{settle();fit();if(G.theme)drawSky(G.theme)});addEventListener('orientationchange',()=>setTimeout(fit,200));
 if(window.ResizeObserver)new ResizeObserver(fit).observe(stageEl);
 
 let last=performance.now(),hudT=0;
