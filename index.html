@@ -27,6 +27,14 @@ html.vvfix,html.vvfix body,html.vvfix #app{height:var(--vvh)}
 html.vvfix #app{position:fixed;left:0;right:0;top:var(--vvt,0px)}
 #vis-sentinel{position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1}
 .tool.fullbtn{color:var(--cyan);border-color:var(--cyan);white-space:nowrap}
+.tiltinfo{font-size:14px;color:var(--cyan);text-align:center;text-wrap:balance}.tiltinfo b{color:var(--gold);font-weight:600}
+body:not(.touchdev) .tiltinfo{display:none}
+.fscard{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(7,6,15,.85);padding:16px}
+.fscard>div{max-width:440px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:20px 22px;border-radius:16px;
+  background:rgba(18,15,36,.96);border:2px solid var(--cyan);box-shadow:0 0 40px rgba(62,232,255,.3)}
+.fscard h3{margin:0;font-family:var(--display);font-weight:400;font-size:14px;color:var(--gold);line-height:1.5}
+.fscard p{margin:0;font-size:14px;color:var(--ink);line-height:1.45}
+.fscard .row{gap:10px}
 .tiltfs{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(7,6,15,.82);backdrop-filter:blur(3px)}
 .tiltgo{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 40px;border-radius:18px;border:2px solid var(--cyan);background:rgba(18,15,36,.92);color:#fff;cursor:pointer;
   box-shadow:0 0 40px rgba(62,232,255,.35);font-family:var(--display);animation:pop .3s ease-out}
@@ -358,6 +366,7 @@ body:not(.touchdev) .note:not(.warn){display:none}
     <h2 class="logo">CHOOSE YOUR HERO</h2>
     <div id="chGrid" class="chgrid" role="listbox" aria-label="Characters"></div>
     <div id="chInfo" class="chinfo"></div>
+    <div id="tiltInfo" class="tiltinfo">📱 Turn your phone sideways – the game goes <b>full screen</b> when you press PLAY</div>
     <div class="row"><button id="chPlay" class="btn">PLAY</button></div>
   </div>
 </div>
@@ -450,6 +459,8 @@ body:not(.touchdev) .note:not(.warn){display:none}
 
 <div id="toast" class="toast" hidden></div>
 <div id="vis-sentinel" aria-hidden="true"></div>
+<div id="fsCard" class="fscard" hidden><div><h3 id="fsTitle">FULL SCREEN IS BLOCKED HERE</h3><p id="fsText"></p>
+  <div class="row"><button id="fsOpen" class="btn">OPEN IN CHROME</button><button id="fsKeep" class="btn ghost">KEEP PLAYING</button></div></div></div>
 <div id="tiltFs" class="tiltfs" hidden><button id="tiltGo" class="tiltgo"><span class="tiltic">⛶</span><b>TAP FOR FULL SCREEN</b><small>tilted sideways: play on the whole screen</small></button><button id="tiltNo" class="tiltno">not now</button></div>
 
 <div id="ovEnd" class="ov" hidden>
@@ -1729,6 +1740,7 @@ function fsCheck(){setTimeout(()=>{if(document.fullscreenElement||document.webki
   else toast('⛶ THIS BROWSER BLOCKS FULL SCREEN','The link opened inside an app. Tap ⋮ → "Open in Chrome" and tilt again, or ⋮ → "Add to Home screen" to play with no bars at all.')},800)}
 function toggleFs(){
   if(document.fullscreenElement||document.webkitFullscreenElement){exitFs();return}
+  tryFs(true);return;
   if(!fsApi()){if(framed){openOwnTab();return}
     if(isIOS){toast('📱 FULL SCREEN','Tap Share ⬆ then "Add to Home Screen" and open the game from there. Turn the device sideways.');return}}
   enterFs();
@@ -1748,7 +1760,29 @@ function hideTilt(){const el=$('tiltFs');if(el)el.hidden=true;if(tiltHold){G.adL
 $('tiltGo').onclick=()=>{kickAudio();Snd.init();hideTilt();enterFs();fsCheck()};
 $('tiltNo').onclick=()=>{tiltDismissed=true;hideTilt()};
 let fsAsked=false;
-function autoFs(){return;if(fsAsked||!ALLOW_FS||!document.body.classList.contains('touchdev'))return;fsAsked=true;if(fsApi())enterFs()}
+let fsBlocked=false,fsCardShown=false,fsHold=false;
+const isAndroid=/Android/i.test(navigator.userAgent);
+function fsOpenUrl(){const u=location.href;
+  if(isAndroid)return 'intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme='+(location.protocol==='http:'?'http':'https')+';package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(u)+';end';
+  if(isIOS)return u.replace(/^https:\/\//,'x-safari-https://').replace(/^http:\/\//,'x-safari-http://');
+  return u}
+function showFsCard(force){
+  if(fsCardShown&&!force)return;fsCardShown=true;
+  const ios=isIOS,safariTop=ios&&!fsApi()&&/Safari/i.test(navigator.userAgent)&&!/CriOS|FxiOS|FBAN|FBAV|Instagram|Line|GSA/i.test(navigator.userAgent);
+  if(ios&&safariTop){$('fsTitle').textContent='FULL SCREEN ON IPHONE';$('fsText').innerHTML='iPhone Safari can\'t make websites full screen.<br>Tap <b>Share ⬆</b> → <b>Add to Home Screen</b>, then start the game from its icon: it opens full screen and sideways.';$('fsOpen').hidden=true}
+  else{$('fsTitle').textContent='FULL SCREEN IS BLOCKED HERE';$('fsText').innerHTML='This link opened inside another app\'s browser, which doesn\'t allow full screen.<br>Open the game in <b>'+(ios?'Safari':'Chrome')+'</b> and press PLAY or ⛶ FULL there.';
+    $('fsOpen').hidden=false;$('fsOpen').textContent=ios?'OPEN IN SAFARI':'OPEN IN CHROME'}
+  $('fsCard').hidden=false;fsHold=!G.adLock;if(fsHold)G.adLock=true}
+$('fsOpen').onclick=()=>{location.href=fsOpenUrl()};
+$('fsKeep').onclick=()=>{$('fsCard').hidden=true;if(fsHold){G.adLock=false;fsHold=false}};
+/* try full screen from a tap; if the browser refuses, remember it and explain once */
+function tryFs(fromButton){
+  if(!ALLOW_FS||inFs())return;
+  if(framed){if(fromButton)openOwnTab();return}
+  if(!fsApi()){fsBlocked=true;showFsCard(fromButton);return}
+  enterFs();
+  setTimeout(()=>{if(!(document.fullscreenElement||document.webkitFullscreenElement)&&!inFs()){fsBlocked=true;showFsCard(fromButton)}},800)}
+function autoFs(){if(fsBlocked||!ALLOW_FS||!document.body.classList.contains('touchdev')||inFs()||innerWidth<innerHeight||!$('fsCard').hidden)return;tryFs(false)}
 
 function landInGame(){newGame(1);G.waiting=SHOW_TIPS&&S.games<=3;openChar()}
 /* character select shown before the first wave */
@@ -1769,7 +1803,7 @@ function chPick(i){
   $('chInfo').innerHTML=info;$('chPlay').disabled=lk;$('chPlay').textContent=lk?'LOCKED':'PLAY';
   if(!lk){store.set('br_skin',sk.id);skinIdx=chSel;if(G.player)G.player.skin=sk}
 }
-function chGo(){const sk=SKINS[chSel];if(!unlocked(sk))return;store.set('br_skin',sk.id);skinIdx=chSel;if(G.player)G.player.skin=sk;
+function chGo(){const sk=SKINS[chSel];if(!unlocked(sk))return;if(document.body.classList.contains('touchdev')&&!fsBlocked)tryFs(false);store.set('br_skin',sk.id);skinIdx=chSel;if(G.player)G.player.skin=sk;
   $('ovChar').hidden=true;G.choosing=false;padFocus(null);if(G.waiting)showOnb(true);Snd.init()}
 const chPv={x:0,y:0,alive:true,moving:false,anim:0,face:'down',preview:true};
 function drawChars(){
