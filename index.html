@@ -523,6 +523,7 @@ const Snd=(()=>{
         bag=pri.concat(rest);                                            // the 13 film tracks always play first, then the rest
         if(bag.length>1&&bag[0]===lastKey)bag.push(bag.shift())}
       pick={k:bag.length?bag.shift():0};lastKey=pick.k;store.set('br_lastSong',lastKey);store.set('br_songBag3',bag);
+      try{if(bag.length){const nx=levelAudio(bag[0]);if(nx&&nx.preload!=='auto'){nx.preload='auto';nx.load()}}}catch(e){}   // load the next level's song in the background
     }
     return (pick.k&&levelAudio(pick.k))||track;
   }
@@ -689,6 +690,7 @@ const Snd=(()=>{
   }
   function playSeq(name){
     if(timer)clearInterval(timer);timer=null;
+    song={name};return;                                   // built-in chiptune music and jingles are off: only the real songs play
     if(!ctx)return;const s=SONGS[name];if(!s)return;
     song={s,name,step:0,rate:1,next:ctx.currentTime+.06,len:Math.max(...s.tracks.map(t=>t.s.length))};
     timer=setInterval(tick,25);tick();
