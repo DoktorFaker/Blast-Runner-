@@ -94,11 +94,11 @@ scene.render.image_settings.file_format = "PNG"; scene.render.image_settings.col
 scene.view_settings.view_transform = "Standard"
 
 # ---- 8 headings x 3 wheel frames ----
-for d in range(8):
-    root.rotation_euler = (0, 0, math.radians(d * 45))      # 0 = facing screen-right, 90 = facing away (screen-up)
-    for f in range(3):
+for d in range(16):
+    root.rotation_euler = (0, 0, math.radians(d * 22.5))      # 0 = facing screen-right, 90 = facing away (screen-up)
+    for f in range(4):
         for wh in wheels:
-            wh.rotation_euler = (0, math.radians(f * 20), 0)
+            wh.rotation_euler = (0, math.radians(f * 15), 0)
         scene.render.filepath = os.path.join(OUT, f"d{d}_f{f}.png")
         bpy.ops.render.render(write_still=True)
 print("DONE")
