@@ -1442,11 +1442,17 @@ function updEnemies(dt){
     if(e.hurt>0)e.hurt-=dt;
     if(e.spawn>0){e.spawn-=dt;continue}
     creatureFx(e,dt);
-    const d=e.spd*T*dt*(e.hurt>0?.5:1);
+    /* physics feel: each enemy accelerates toward its top speed and has to brake for turns */
+    const kind=(visOf(e)||{}).a,heavy=kind==='ship'||kind==='dstar',bike=kind==='bike';
+    const top=e.spd*(e.hurt>0?.5:1),acc=heavy?1.6:bike?2.6:5;
+    if(e.cs==null)e.cs=top*.4;
+    const prevCs=e.cs;e.cs+=(top-e.cs)*Math.min(1,dt*acc);e.acc=(e.cs-prevCs)/Math.max(dt,1e-3);
+    const odx=e.dx,ody=e.dy;
+    const d=e.cs*T*dt;
     if(!e.dx&&!e.dy){chooseDir(e,true);if(!e.dx&&!e.dy)continue}
     /* bounce off bombs: check the square the enemy is heading into every frame, not only at cell centres */
     if(!e.bombpass&&(e.dx||e.dy)){const cx0=cell(e.x),cy0=cell(e.y),lx=cell(e.x+e.dx*(T/2+d+1)),ly=cell(e.y+e.dy*(T/2+d+1));
-      if((lx!==cx0||ly!==cy0)&&bombAt(lx,ly)){e.dx=-e.dx;e.dy=-e.dy;e.bounce=.25;
+      if((lx!==cx0||ly!==cy0)&&bombAt(lx,ly)){e.dx=-e.dx;e.dy=-e.dy;e.bounce=.25;e.cs=(e.cs||e.spd)*.15;
         const c=(visOf(e)||{}).g||'#ffffff';for(let i=0;i<6;i++)G.parts.push({x:e.x+e.dx*-14,y:e.y+e.dy*-14,vx:rnd(-90,90)-e.dx*60,vy:rnd(-90,90)-e.dy*60,life:rnd(.2,.4),max:.4,c,s:rnd(1.5,2.5),add:1})}}
     if(e.bounce>0)e.bounce-=dt;
     const ccx=cell(e.x)*T+T/2,ccy=cell(e.y)*T+T/2;
@@ -1460,6 +1466,22 @@ function updEnemies(dt){
       const ex=Math.abs(e.x-ccx)<1&&Math.abs(e.y-ccy)<1;
       if(ex)chooseDir(e,false);else{e.dx=-e.dx;e.dy=-e.dy}
     }
+    if((odx||ody)&&(e.dx!==odx||e.dy!==ody)){
+      const uturn=e.dx===-odx&&e.dy===-ody;
+      e.cs*=uturn?(heavy?.12:bike?.2:.35):(heavy?.72:bike?.62:.8);
+      if(bike&&!uturn){e.skid=.35;const c=(visOf(e)||{}).g||'#fff';for(let i=0;i<8;i++)G.parts.push({x:e.x-odx*6,y:e.y+14,vx:odx*rnd(40,160)+rnd(-30,30),vy:rnd(-80,-10),life:rnd(.2,.4),max:.4,c:i%2?c:'#ffe7a0',s:rnd(1.2,2.2),add:1})}
+    }
+    /* smoothed render position + heading: ships glide and drift round corners, bikes carve them */
+    const follow=heavy?10:bike?14:kind==='ghost'||kind==='jelly'?8:40;
+    if(e.rx==null){e.rx=e.x;e.ry=e.y}
+    e.rx+=(e.x-e.rx)*Math.min(1,dt*follow);e.ry+=(e.y-e.ry)*Math.min(1,dt*follow);
+    const hdx=e.dx||0,hdy=e.dy||0;if(e.hx==null){e.hx=hdx;e.hy=hdy}
+    const ohx=e.hx,ohy=e.hy,turnRate=heavy?3.5:bike?6:9;
+    e.hx+=(hdx-e.hx)*Math.min(1,dt*turnRate);e.hy+=(hdy-e.hy)*Math.min(1,dt*turnRate);
+    const yaw=(ohx*e.hy-ohy*e.hx)/Math.max(dt,1e-3);          /* how hard it is turning, signed */
+    e.bank=(e.bank||0)+((Math.max(-3,Math.min(3,yaw)))-(e.bank||0))*Math.min(1,dt*6);
+    if(e.dx)e.faceT=e.dx;const ft=(e.faceT||1);e.fs=(e.fs==null?ft:e.fs)+(ft-(e.fs==null?ft:e.fs))*Math.min(1,dt*(heavy?4:bike?7:12));
+    if(e.skid>0)e.skid-=dt;
   }
   const before=G.enemies.length;
   G.enemies=G.enemies.filter(e=>!(e.dead>.7));
@@ -2219,7 +2241,7 @@ function fxPart(o){G.parts.push(o)}
 function creatureFx(e,dt){
   const c=visOf(e);if(!c||!c.v)return;
   e.fxT=(e.fxT||0)-dt;if(e.fxT>0)return;
-  const mv=!!(e.dx||e.dy),x=e.x,y=e.y,k=c.h/44;
+  const mv=!!(e.dx||e.dy),x=e.rx!=null?e.rx:e.x,y=e.ry!=null?e.ry:e.y,k=c.h/44;
   switch(c.a){
     case 'worm':if(mv){e.fxT=.09;for(let i=0;i<2;i++)fxPart({x:x+rnd(-10,10)*k,y:y+15,vx:rnd(-50,50)-e.dx*40,vy:rnd(-70,-20),life:rnd(.3,.6),max:.6,c:i?'#6a4a2a':'#8a6a40',s:rnd(2,4),rot:rnd(0,6),vr:rnd(-8,8),deb:1})}else e.fxT=.3;break;
     case 'jelly':e.fxT=.07;fxPart({x:x+rnd(-14,14)*k,y:y+rnd(-14,10)*k,vx:rnd(-15,15)-e.dx*30,vy:rnd(-40,-10)-e.dy*30,life:rnd(.4,.8),max:.8,c:c.g,s:rnd(1.5,2.6),add:1});break;
@@ -2287,8 +2309,10 @@ function drawEnemy(e){
   if(!c||!c.v){drawEnemyV(e);return}
   const t=e.t,tt=G.t*1+e.phase,big=c.h>60,mv=!!(e.dx||e.dy)&&!e.frozen&&e.spawn<=0;
   if(e.dx)e.face=e.dx;
-  const flip=(e.face||c.f)!==c.f?-1:1;
-  cx.save();cx.translate(e.x,e.y);
+  /* turning around: the sprite swings through edge-on instead of flipping instantly */
+  const fsm=e.fs!=null?e.fs:(e.face||c.f),flipS=(fsm*c.f>=0?1:-1)*Math.max(.18,Math.abs(fsm)),flip=flipS;
+  const spdK=e.spd?Math.min(1.2,(e.cs||0)/e.spd):0,bank=e.bank||0;
+  cx.save();cx.translate(e.rx!=null&&!e.dead?e.rx:e.x,e.ry!=null&&!e.dead?e.ry:e.y);
   if(e.bounce>0){const k=e.bounce/.25;cx.translate(0,-Math.sin(k*Math.PI)*6);cx.scale(1+k*.12,1-k*.12)}
   if(e.dead){const d=e.dead/.7;cx.globalAlpha=Math.max(0,1-d);cx.scale(1+d*.5,1-d*.6)}
   if(e.spawn>0){const s=1-e.spawn/.5;cx.globalAlpha=s;cx.scale(.4+.6*s,.4+.6*s)}
@@ -2305,8 +2329,17 @@ function drawEnemy(e){
     case 'ball':{oy=-Math.abs(Math.sin(tt*10))*(mv?3:1);rot=(e.dx||0)*.08;break}
     case 'toad':{const P=.8,k=((tt%P)+P)%P/P;if(mv&&k<.5){oy=-Math.sin(k/.5*Math.PI)*11;sy=1.08;sx=.94}else if(mv&&k<.62){sy=.86;sx=1.12}else{const b=Math.sin(tt*4)*.04;sy=1+b;sx=1-b*.5}break}
     case 'turtle':{const w=Math.sin(tt*(mv?10:2));rot=w*(mv?.08:.02);oy=-Math.abs(w)*(mv?2.5:0);break}
-    case 'ship':{oy=Math.sin(tt*3.2)*3-9;rot=Math.sin(tt*2.1)*.05+(mv?(e.dy||0)*.08:0);break}
-    case 'bike':{oy=-Math.abs(Math.sin(tt*22))*(mv?1.4:.3);const vy=e.dy||0;rot=mv?(vy<0?-.42:vy>0?.32:-.05)+Math.sin(tt*9)*.025:Math.sin(tt*2)*.02;if(mv&&vy){sy=.92;sx=1.04}break}
+    case 'ship':{const hov=1.2-spdK*.6;oy=Math.sin(tt*3.2)*3*hov-9-spdK*2;      /* calmer hover at speed */
+      rot=Math.sin(tt*2.1)*.035*hov+(e.hy||0)*.1*spdK-bank*.16*(c.f*(fsm>=0?1:-1));  /* pitch with climb/dive, bank into turns */
+      sy=1-Math.abs(bank)*.05;break}
+    case 'bike':{const hy=e.hy||0,ac=e.acc||0,dir=(fsm>=0?1:-1)*c.f;
+      oy=-Math.abs(Math.sin(tt*(10+spdK*14)))*(mv?1.2*spdK+.2:.3);
+      rot=hy<0?-.42*Math.min(1,-hy):hy>0?.3*Math.min(1,hy):0;            /* climb = rear up, descend = dive */
+      rot+=-Math.max(0,Math.min(.18,ac*.05))*dir;                        /* wheelie when accelerating */
+      rot+=Math.max(0,Math.min(.1,-ac*.04))*dir;                         /* nose dips when braking */
+      rot+=-bank*.14*dir+(mv?Math.sin(tt*9)*.015:Math.sin(tt*2)*.02);    /* lean into turns */
+      if(Math.abs(hy)>.3){sy=1-.08*Math.abs(hy);sx=1+.04*Math.abs(hy)}
+      if(e.skid>0){ox=Math.sin(tt*60)*1.2}break}
     case 'dstar':{oy=Math.sin(tt*1.6)*3-10;break}
     case 'golem':{const w=Math.sin(tt*(mv?6:2.2));oy=-Math.abs(w)*(mv?3:1);rot=w*(mv?.05:.015);const br=1+Math.sin(tt*2.2)*.025;sx*=br;sy*=2-br;break}
   }
