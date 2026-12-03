@@ -27,6 +27,8 @@ html.vvfix,html.vvfix body,html.vvfix #app{height:var(--vvh)}
 html.vvfix #app{position:fixed;left:0;right:0;top:var(--vvt,0px)}
 #vis-sentinel{position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1}
 .tool.fullbtn{color:var(--cyan);border-color:var(--cyan);white-space:nowrap}
+.tool.skipbtn{color:var(--gold);white-space:nowrap}
+#hud .stat{flex:none}#hud .stat b{white-space:nowrap}#hud .odbar{flex:1 1 70px;min-width:0}
 .tiltinfo{font-size:14px;color:var(--cyan);text-align:center;text-wrap:balance}.tiltinfo b{color:var(--gold);font-weight:600}
 body:not(.touchdev) .tiltinfo{display:none}
 .fscard{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(7,6,15,.85);padding:16px}
@@ -348,7 +350,7 @@ body:not(.touchdev) .note:not(.warn){display:none}
       <button id="bMusic" class="tool" aria-pressed="true" title="Music on/off">MUS</button>
       <button id="bSfx" class="tool" aria-pressed="true" title="Sound effects on/off">SFX</button>
       <button id="bPad" class="tool" aria-pressed="false" title="Show or hide the on-screen arrow pad">✥ D-PAD</button>
-      <button id="bSkip" class="tool" title="Next song (N)" aria-label="Next song">⏭</button>
+      <button id="bSkip" class="tool skipbtn" title="Next song (N)" aria-label="Next song">⏭ SONG</button>
       <button id="bDance" class="tool" data-pad="⧉" title="Dance (E / View)" aria-label="Dance">♪</button>
       <button id="bFull" class="tool fullbtn" title="Full screen" aria-label="Full screen">⛶ FULL</button>
       <button id="bPause" class="tool" data-pad="☰" title="Pause (P / Menu)">II</button>
@@ -539,6 +541,10 @@ const Snd=(()=>{
     return (pick.k&&levelAudio(pick.k))||track;
   }
   function newSong(){pick=null}
+  function filmFirst(){bag=(Array.isArray(bag)?bag:[]).map(Number);if(bag.length&&bag[0]>=109)return;
+    const ok=k=>LEVEL_SONGS[k]&&!LEVEL_SONGS[k].failed,all=Object.keys(LEVEL_SONGS).map(Number).filter(ok);
+    const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+    bag=mix(all.filter(k=>k>=109&&k!==lastKey)).concat(mix(all.filter(k=>k<109)));store.set('br_songBag3',bag)}
   function skipSong(){const n=song&&song.name;if(!n||!GAME.includes(n)||n==='title')return false;pick=null;stop();play(n,curLvl);return true}
   const GAME=['title','stageA','stageB','boss'];
   let musicOn=store.get('br_music',true),sfxOn=store.get('br_sfx',true),pm=false;
@@ -849,7 +855,7 @@ const Snd=(()=>{
       fireGain=ctx.createGain();fireGain.gain.value=.0001;fireSrc.connect(f);f.connect(f2);f2.connect(fireGain);fireGain.connect(sfxDry);fireSrc.start()}
     if(fireGain)fireGain.gain.setTargetAtTime(Math.max(.0001,v),now(),.25);
   }
-  return{init,play,stop,setRate,fx,setTrack,fireLevel,newSong,skipSong,
+  return{init,play,stop,setRate,fx,setTrack,fireLevel,newSong,skipSong,filmFirst,
     get trackName(){return trackName},onTrackChange(fn){onTrack=fn},
     get music(){return musicOn},get sfx(){return sfxOn},
     current:()=>song&&song.name,
@@ -1111,7 +1117,7 @@ function startLevel(n){
 function newGame(from){
   G.score=0;G.lives=5;G.revived=false;G.run={kills:0,bricks:0};stat('games');G.remote=G.wallpass=G.bombpass=G.flamepass=G.pierce=false;G.mortar=5;G.xm=5;G.gren=5;
   G.maxBombs=3;G.range=2;G.speedLv=0;G.od=0;G.perks={};G.shield=0;G.fuse=2.6;G.chain=G.magnet=G.napalm=false;G.wonRun=false;
-  hideAll();G.freshSong=true;startLevel(from);
+  hideAll();G.freshSong=true;Snd.filmFirst();startLevel(from);
 }
 
 /* ================= ACTIONS ================= */
