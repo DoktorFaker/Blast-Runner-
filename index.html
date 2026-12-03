@@ -26,6 +26,7 @@ html,body{height:100%}
 html.vvfix,html.vvfix body,html.vvfix #app{height:var(--vvh)}
 html.vvfix #app{position:fixed;left:0;right:0;top:var(--vvt,0px)}
 #vis-sentinel{position:fixed;inset:0;pointer-events:none;visibility:hidden;z-index:-1}
+.tool.fullbtn{color:var(--cyan);border-color:var(--cyan);white-space:nowrap}
 .tiltfs{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(7,6,15,.82);backdrop-filter:blur(3px)}
 .tiltgo{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 40px;border-radius:18px;border:2px solid var(--cyan);background:rgba(18,15,36,.92);color:#fff;cursor:pointer;
   box-shadow:0 0 40px rgba(62,232,255,.35);font-family:var(--display);animation:pop .3s ease-out}
@@ -341,7 +342,7 @@ body:not(.touchdev) .note:not(.warn){display:none}
       <button id="bPad" class="tool" aria-pressed="false" title="Show or hide the on-screen arrow pad">✥ D-PAD</button>
       <button id="bSkip" class="tool" title="Next song (N)" aria-label="Next song">⏭</button>
       <button id="bDance" class="tool" data-pad="⧉" title="Dance (E / View)" aria-label="Dance">♪</button>
-      <button id="bFull" class="tool" title="Full screen" aria-label="Full screen">⛶</button>
+      <button id="bFull" class="tool fullbtn" title="Full screen" aria-label="Full screen">⛶ FULL</button>
       <button id="bPause" class="tool" data-pad="☰" title="Pause (P / Menu)">II</button>
     </div>
   </header>
@@ -1744,12 +1745,8 @@ function checkTilt(){
 function hideTilt(){const el=$('tiltFs');if(el)el.hidden=true;if(tiltHold){G.adLock=false;tiltHold=false}}
 $('tiltGo').onclick=()=>{kickAudio();Snd.init();hideTilt();enterFs();fsCheck()};
 $('tiltNo').onclick=()=>{tiltDismissed=true;hideTilt()};
-addEventListener('orientationchange',()=>{tiltDismissed=false;setTimeout(checkTilt,350)});
-addEventListener('resize',()=>setTimeout(checkTilt,250));
-document.addEventListener('fullscreenchange',()=>setTimeout(checkTilt,200));document.addEventListener('webkitfullscreenchange',()=>setTimeout(checkTilt,200));
-setTimeout(checkTilt,1200);
 let fsAsked=false;
-function autoFs(){if(fsAsked||!ALLOW_FS||!document.body.classList.contains('touchdev'))return;fsAsked=true;if(fsApi())enterFs()}
+function autoFs(){return;if(fsAsked||!ALLOW_FS||!document.body.classList.contains('touchdev'))return;fsAsked=true;if(fsApi())enterFs()}
 
 function landInGame(){newGame(1);G.waiting=SHOW_TIPS&&S.games<=3;openChar()}
 /* character select shown before the first wave */
@@ -2722,6 +2719,8 @@ $('skPrev').onclick=()=>{skinIdx=(skinIdx+SKINS.length-1)%SKINS.length;showSkin(
 $('skNext').onclick=()=>{skinIdx=(skinIdx+1)%SKINS.length;showSkin();Snd.fx.ui()};
 $('bDance').onclick=()=>startDance();
 $('bFull').onclick=()=>toggleFs();
+function fullLabel(){const on=!!(document.fullscreenElement||document.webkitFullscreenElement);$('bFull').textContent=on?'⛶ EXIT':'⛶ FULL'}
+document.addEventListener('fullscreenchange',fullLabel);document.addEventListener('webkitfullscreenchange',fullLabel);
 if(!ALLOW_FS)$('bFull').hidden=true;   // always offered: real full screen, or a fallback when it's blocked
 /* the part of the game that is really on the user's screen: the browser's visual viewport, clipped by the host page
    when the game runs inside an embedded viewer (an IntersectionObserver on a full-size sentinel reports that clip) */
